@@ -1,6 +1,6 @@
 # STATUS
 
-*Last updated: 2026-11-26*
+*Last updated: 2026-12-14*
 
 ## Current phase
 
@@ -15,11 +15,19 @@ macOS images with a weekly run. Two independent reviews asked for repairs
 before the merge; hosted CI then passed on all four jobs (CHANGELOG
 2026-11-26, four entries).
 
+Branch `improve/session-continuity` adds a read-only `scripts/session-context.py`
+handoff packet, a Doctor warning for owed delegated register fragments and a
+corrected LG-0052 note. The independent review found and the branch repaired
+two context-state edge cases. The full local suites measure 505 core, 123
+research and 118 Architect tests, 746 in total. `main` is unchanged while the
+branch awaits re-review.
+
 ## In flight
 
 `LEDGER.md` is authoritative: 5 OPEN, 0 VERIFYING; 8 archived rows, no P0/P1.
 
-*No items in flight.*
+The continuity branch is in flight pending the draft pull request and an
+independent review. No release or merge is approved.
 
 ## Blocked
 
@@ -39,8 +47,11 @@ before the merge; hosted CI then passed on all four jobs (CHANGELOG
 
 ## Next
 
-1. LG-0044 stage 2 and LG-0060, followed by waves B and C.
-2. Decide whether the Doctor limits in the v0.7.0 entry need ledger rows.
+1. Run the final branch release gate, push `improve/session-continuity` and open a draft pull request.
+2. Have an independent reviewer inspect the exact branch commit and repair any actionable findings.
+3. Owner decides whether to merge after the review and green gate; do not merge automatically.
+4. LG-0044 stage 2 and LG-0060, followed by waves B and C.
+5. Decide whether the Doctor limits in the v0.7.0 entry need ledger rows.
 
 ## Open questions (owner)
 

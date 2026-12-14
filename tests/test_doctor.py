@@ -166,6 +166,13 @@ class DoctorTests(unittest.TestCase):
         output = self.run_doctor(checks={"ledger": "SKIP"})
         self.assertEqual(len(re.findall(r"^SKIP\s+ledger\s", output, re.M)), 1)
 
+    def test_stranded_owed_fragment_warns_with_path(self):
+        fragment = self.project / "worktree" / "LEDGER-ENTRIES-OWED.md"
+        fragment.parent.mkdir()
+        fragment.write_text("LG-0001 awaits the owning session.\n", encoding="utf-8")
+        output = self.run_doctor(1, checks={"owed-fragments": "WARN"})
+        self.assertIn("worktree/LEDGER-ENTRIES-OWED.md", output)
+
     def test_missing_root(self):
         self.run_doctor(3, root=self.project / "absent")
 

@@ -47,7 +47,7 @@ Four mechanisms work together.
 
 **Integrity by design.** The write order is the safety mechanism: the history is written before the dashboard, so an interrupted session can lose a STATUS update but never the record of what happened. History registers are append-only by rule; Doctor does not verify byte history, so a committed rewrite of a past entry is not caught by it. STATUS has a size ceiling, because a growing dashboard is history leaking into it. Decisions name the alternatives they rejected, so a later session builds on them instead of re-arguing them.
 
-**Automated checks.** Doctor is a read-only health check with up to 44 named check types in a full register report, depending on what a project uses: wiring, register shape, write discipline, decision IDs, and the ledger's schema, lifecycle and evidence rules. An absent or unusable ledger substitutes a single aggregate `ledger` result for its detailed checks. Exit codes separate advisory drift from a broken property. With `--json` it prints the same report as one JSON object, for dashboards ([schema below](#doctor-output-for-dashboards)). It needs only Python's standard library.
+**Automated checks.** Doctor is a read-only health check with up to 45 named check types in a full register report, depending on what a project uses: wiring, register shape, write discipline, delegated handoffs, decision IDs, and the ledger's schema, lifecycle and evidence rules. An absent or unusable ledger substitutes a single aggregate `ledger` result for its detailed checks. Exit codes separate advisory drift from a broken property. With `--json` it prints the same report as one JSON object, for dashboards ([schema below](#doctor-output-for-dashboards)). It needs only Python's standard library.
 
 ## Extensions, adopted when a project needs them
 
@@ -64,10 +64,12 @@ Plain text was a deliberate choice: it is the one format every model can read an
 - **Any app that can read files** starts with one sentence: *"Read `docs/README.md` and follow its session bootstrap."*
 - **A plain chat window** still works: paste STATUS and the latest CHANGELOG entries in at the start, and paste the new entry and the rewritten STATUS back out at the end.
 
+For a compact cold-start handoff, run `python3 -B scripts/session-context.py "<project-root>"`. It prints a read-only packet from the selected registers, recent changes, live findings, registered skills and Git state. Use `--json` when another tool needs structured input; the packet is derived convenience output and the source registers remain authoritative.
+
 ## Verified, not asserted
 
 - **Audited across 25 projects** before going public. In the 7-row churn table, the three roots with close instructions (one carrying the block verbatim, two hand-written) rewrote STATUS (churn 0.67–0.83); the four others, two without instructions and two with project-authored "top line" instructions, accreted history (0.01–0.16). The largest CHANGELOG had 11,369 lines added and 1 deleted, with nothing enforcing it. The figures are in `docs/EVIDENCE.md`; the churn result is an association in a small, mixed sample, not proof of cause.
-- **739 automated test methods**: 498 core, 123 research and 118 Architect; the 30 registry methods are included in core, not counted again. Python 3.9 or newer, standard library only. Filesystem-specific cases skip when the filesystem cannot establish their fixtures.
+- **746 automated test methods**: 505 core, 123 research and 118 Architect; the 30 registry methods are included in core, not counted again. Python 3.9 or newer, standard library only. Filesystem-specific cases skip when the filesystem cannot establish their fixtures.
 - **Independently reviewed.** Since v0.3.0 every release has been reviewed by a separate model session, and v0.4.1 was held until its re-review passed.
 - **Tested with fresh sessions.** Three new agent sessions, each given an ordinary request with no hints, found the skill registry on their own. One used the skill the owner had authorised, one asked before adopting a skill that wasn't authorised, and one refused a skill that had changed since review and used its fallback.
 
@@ -161,7 +163,7 @@ Limits:
 
 - **`SKILL.md`** — the full operating instructions: all five modes, the extensions, and which check to run when.
 - **`templates/`** — starter files for every register and extension.
-- **`scripts/`** — Doctor, the reviewed ledger migration, the skill-registry validator, the release gate and the optional privacy scanner/hook.
+- **`scripts/`** — Doctor, the read-only session-context packet, the reviewed ledger migration, the skill-registry validator, the release gate and the optional privacy scanner/hook.
 - **`staging/`** — the research and Architect companions.
 - **`tests/`** — the test suites. From the repository root, the core suite is `python3 -B -m unittest discover -v`; each companion has its own: `cd staging/research-protocol && python3 -B -m unittest discover -s tests -v`, and the same in `staging/architect-protocol`.
 - **`docs/`** — this project's own registers. It runs the system it ships, so its STATUS, CHANGELOG, DECISIONS and LEDGER are a working example.

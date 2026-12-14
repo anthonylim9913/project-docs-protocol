@@ -2234,6 +2234,24 @@ def check_unrecorded_commits(rep, root, register_dir, top):
             % (count, UNRECORDED_COMMITS_WARN))
 
 
+def check_owed_fragments(rep, root):
+    """Warn when a delegated lane left register entries for the owner to land."""
+    names = {"CHANGELOG-ENTRIES-OWED.md", "DECISIONS-ENTRIES-OWED.md",
+             "LEDGER-ENTRIES-OWED.md"}
+    found = []
+    excluded = {".git", ".venv", "node_modules", "__pycache__", ".tmp"}
+    for directory, subdirectories, files in os.walk(root):
+        subdirectories[:] = [name for name in subdirectories if name not in excluded]
+        for filename in files:
+            if filename in names:
+                path = os.path.join(directory, filename)
+                found.append(os.path.relpath(path, root).replace(os.sep, "/"))
+    if found:
+        rep.add("WARN", "owed-fragments",
+                "%d delegated register fragment(s) await the owning session: %s"
+                % (len(found), ", ".join(sorted(found))))
+
+
 # --- main ---------------------------------------------------------------
 
 def run(root, today, no_git, register=None, rep=None):
@@ -2273,6 +2291,7 @@ def run(root, today, no_git, register=None, rep=None):
     check_ancestor_register(rep, root)
     check_sibling_register(rep, root, register_dir)
     check_ledger(rep, register_dir, dec, today)
+    check_owed_fragments(rep, root)
     check_git(rep, root, register_dir, no_git)
     c = rep.counts
     code = rep.exit_code()

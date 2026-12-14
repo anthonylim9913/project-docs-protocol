@@ -1,3 +1,15 @@
+# CHANGELOG
+
+## 2026-12-14 — add a compact session handoff and stranded-delegation warning
+
+The `session-context.py` command derives a read-only cold-start packet from
+the existing registers and current Git state, with Markdown and JSON output.
+Doctor now warns when a delegated lane leaves an owed register fragment, and
+the stale LG-0052 note in the docs README now matches the archived ledger.
+Focused tests and the full suites measure 501 core, 123 research and 118
+Architect tests, 742 in total. The branch is awaiting independent review
+before any merge.
+
 ## 2026-11-26 — release tooling merged to main after hosted CI passed on all four jobs
 
 The release-tooling branch ran in hosted CI as a pull request before merging.

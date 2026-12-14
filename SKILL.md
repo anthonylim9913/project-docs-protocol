@@ -171,6 +171,15 @@ Read in this order — do not skip or reorder:
 8. **`SPEC_TEMPLATE.md`** only if the session involves authoring or reviewing a spec.
 9. **Confirm current state with the user** before substantive work — STATUS can lag by a session. One short exchange ("Still focused on X? Anything land that isn't in STATUS?"), not an interrogation. A delegated agent reads the state but does not ask the user to confirm it; it returns discrepancies to the owner.
 
+For a compact handoff, this repository also ships a read-only derived packet:
+
+```
+python3 -B scripts/session-context.py "<project-root>"
+python3 -B scripts/session-context.py "<project-root>" --json
+```
+
+It combines the selected STATUS sections, recent CHANGELOG entries, referenced decision IDs, live LEDGER rows, registered skills and current Git state. It is a convenience view for a cold-start session, not a new register or a replacement for reading the source files when the task needs detail. It never writes project files.
+
 Only after bootstrap: propose what you're going to do — proposals now fit where the project actually is, not where you assumed it was.
 
 ### Red flags during bootstrap
@@ -314,6 +323,7 @@ One line per check: level, check name, measured value with its unit, and the thr
 | `git-repository` | INFO: whether the project root is the repository root, or nested inside a larger repository. | Nested roots share one index with everything above them — relevant to the one-writer rule. |
 | `git-status-churn` | With git only: deleted/added lines over commits touching STATUS. WARN below 0.2 over 10 or more commits; INFO under 10 commits; SKIP without git. | Churn near 0.7–0.8 is a file being rewritten; near 0.1 is a file being appended to. The dated audit associated rewrite instructions with higher churn, including compatible hand-written instructions; it did not establish a causal effect of the exact block. Fix the wiring first. |
 | `git-unrecorded-commits` | Commits reachable from HEAD but not from its newest CHANGELOG.md commit, touching none of the selected register's STATUS, CHANGELOG, DECISIONS, LEDGER or LEDGER-ARCHIVE files. One Git query reads the anchor and one reads the whole range, not one per commit. INFO at 0–3, WARN above `UNRECORDED_COMMITS_WARN = 3`; never FAIL. SKIP with `--no-git`, without git/repository/CHANGELOG history, or on git read errors. | An ancestry-based prompt to Close, not semantic coverage proof: mixed register/code commits are excluded, merge commits touching a register against any parent are excluded, and timestamps are not compared. All repository commits count, even outside a nested project; shallow history limits the observation. |
+| `owed-fragments` | WARN when the project contains a delegated `CHANGELOG-ENTRIES-OWED.md`, `DECISIONS-ENTRIES-OWED.md` or `LEDGER-ENTRIES-OWED.md` fragment, naming each relative path. The scan excludes common dependency, cache and temporary directories. Absent fragments produce no line. | Fold the fragment into the owning session's next Close, oldest first and in the normal register order. The warning is a handoff reminder, not proof that the fragment is valid or ready to merge. |
 
 ### Acting on it
 
@@ -436,6 +446,7 @@ A companion checker's FAIL is a failure, not advisory drift: only docs-doctor se
 - `SKILL.md` (this file) — all operating instructions for the five modes.
 - `templates/` — the starter files. Copy these when installing.
 - `scripts/docs-doctor.py` — the Doctor check. Python 3.9 or newer, standard library, read-only, git optional.
+- `scripts/session-context.py` — a read-only compact cold-start packet derived from the registers.
 - `scripts/docs-migrate.py` — reviewed STATUS-to-LEDGER migration; see `docs/MIGRATION.md`.
 - `scripts/skill-registry.py` — optional read-only validator for `SKILL-REGISTRY.md`.
 - `scripts/release-check.py` — local release gate: suites, measured current counts, Doctor, registry and whitespace.

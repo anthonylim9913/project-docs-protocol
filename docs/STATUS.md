@@ -17,9 +17,10 @@ before the merge; hosted CI then passed on all four jobs (CHANGELOG
 
 Branch `improve/session-continuity` adds a read-only `scripts/session-context.py`
 handoff packet, a Doctor warning for owed delegated register fragments and a
-corrected LG-0052 note. The full local suites measure 501 core, 123 research
-and 118 Architect tests, 742 in total. `main` is unchanged while the branch
-awaits independent review.
+corrected LG-0052 note. The independent review found and the branch repaired
+two context-state edge cases. The full local suites measure 503 core, 123
+research and 118 Architect tests, 744 in total. `main` is unchanged while the
+branch awaits re-review.
 
 ## In flight
 

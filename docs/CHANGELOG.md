@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-14 — correct two independent-review findings in the session handoff
+
+The context command now promotes a passed `docs/` register directory to its
+project root consistently with Doctor, and treats partial Git-state failures
+as unavailable instead of implying a clean tree. Two regression tests cover
+those cases. The revised branch measures 503 core, 123 research and 118
+Architect tests, 744 in total, and remains a draft pending re-review.
+
 ## 2026-12-14 — add a compact session handoff and stranded-delegation warning
 
 The `session-context.py` command derives a read-only cold-start packet from

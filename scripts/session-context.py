@@ -26,6 +26,48 @@ HEADING_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*$")
 CHANGELOG_RE = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s+[—–:-]\s*(.+)$")
 DECISION_RE = re.compile(r"\b(?:[A-Z][A-Z0-9]*-)*(?:D|ADR|DEC)-(?:[A-Z]+-)?\d+\b")
 LEDGER_RE = re.compile(r"^\|\s*((?:[A-Z][A-Z0-9]*-)*LG-\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def visible_lines(text):
+    """Yield Markdown lines outside fenced code blocks."""
+    fence = None
+    for line in text.splitlines():
+        match = FENCE_RE.match(line)
+        if match:
+            marker = match.group(1)[0]
+            if fence is None:
+                fence = marker
+            elif marker == fence:
+                fence = None
+            continue
+        if fence is None:
+            yield line
+
+
+def table_cells(line):
+    """Split a Markdown table row while honoring escaped pipes."""
+    stripped = line.strip()
+    if not stripped.startswith("|"):
+        return []
+    if stripped.endswith("|"):
+        stripped = stripped[:-1]
+    cells = []
+    cell = []
+    index = 1
+    while index < len(stripped):
+        char = stripped[index]
+        if char == "|":
+            cells.append("".join(cell).strip())
+            cell = []
+        elif char == "\\" and index + 1 < len(stripped) and stripped[index + 1] == "|":
+            cell.append("|")
+            index += 1
+        else:
+            cell.append(char)
+        index += 1
+    cells.append("".join(cell).strip())
+    return cells
 
 
 def read_text(path):
@@ -34,7 +76,7 @@ def read_text(path):
 
 def section_map(text):
     """Return visible level-two dashboard sections without interpreting prose."""
-    lines = text.splitlines()
+    lines = list(visible_lines(text))
     sections = {}
     current = None
     for line in lines:
@@ -51,81 +93,112 @@ def section_map(text):
     return {key: "\n".join(value).strip() for key, value in sections.items()}
 
 
-def changelog_entries(text, limit):
-    lines = text.splitlines()
+def changelog_entries(text, limit, include_refs=False):
+    lines = list(visible_lines(text))
     entries = []
     starts = [index for index, line in enumerate(lines) if CHANGELOG_RE.match(line)]
     for position, start in enumerate(starts[:limit]):
         end = starts[position + 1] if position + 1 < len(starts) else len(lines)
         match = CHANGELOG_RE.match(lines[start])
         body = [line.strip() for line in lines[start + 1:end] if line.strip()]
-        entries.append({
+        entry = {
             "date": match.group(1),
             "title": match.group(2).strip(),
             "summary": " ".join(body[:2]),
-        })
+        }
+        if include_refs:
+            entry["decision_refs"] = list(dict.fromkeys(DECISION_RE.findall(
+                match.group(2) + " " + " ".join(body))))
+        entries.append(entry)
     return entries
 
 
 def decision_refs(entries, decisions_text):
     references = []
     for entry in entries:
-        references.extend(DECISION_RE.findall(entry["title"] + " " + entry["summary"]))
+        references.extend(entry.get("decision_refs", []))
     references = list(dict.fromkeys(references))
-    headings = set(DECISION_RE.findall(decisions_text))
+    headings = set()
+    for line in visible_lines(decisions_text):
+        match = HEADING_RE.match(line)
+        if match:
+            headings.update(DECISION_RE.findall(match.group(2)))
     return [{"id": reference, "present": reference in headings}
             for reference in references]
 
 
 def ledger_rows(text):
     rows = []
-    for line in text.splitlines():
-        match = LEDGER_RE.match(line)
-        if not match:
+    for line in visible_lines(text):
+        cells = table_cells(line)
+        if len(cells) < 5 or not re.fullmatch(r"(?:[A-Z][A-Z0-9]*-)*LG-\d+", cells[0]):
             continue
         rows.append({
-            "id": match.group(1).strip(),
-            "priority": match.group(2).strip(),
-            "status": match.group(3).strip(),
-            "date": match.group(4).strip(),
-            "title": match.group(5).strip(),
+            "id": cells[0],
+            "priority": cells[1],
+            "status": cells[2],
+            "date": cells[3],
+            "title": cells[4],
         })
     return rows
 
 
 def registry_rows(text):
     rows = []
-    for line in text.splitlines():
-        if not line.startswith("|") or "---" in line:
+    for line in visible_lines(text):
+        cells = table_cells(line)
+        if not cells or "---" in line:
             continue
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) == 12 and cells[0] not in {"Name", "---"}:
             rows.append({"name": cells[0].strip("`"), "lifecycle": cells[2], "stages": cells[3],
                          "location": cells[8].strip("`"), "version": cells[9]})
     return rows
 
 
+def git_paths(output):
+    """Return paths from NUL-delimited porcelain status output."""
+    paths = []
+    records = output.split("\0")
+    index = 0
+    while index < len(records):
+        record = records[index]
+        if not record:
+            index += 1
+            continue
+        if len(record) >= 3:
+            paths.append(record[3:])
+            status = record[:2]
+            if (status[0] in "RC" or status[1] in "RC") and index + 1 < len(records):
+                paths.append(records[index + 1])
+                index += 1
+        index += 1
+    return paths
+
+
 def git_context(root):
     def run(*args):
         try:
             return subprocess.run(["git", *args], cwd=root, text=True,
-                                  capture_output=True, check=False,
+                                  capture_output=True, check=False, errors="replace",
                                   env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
         except OSError:
             return None
 
     head = run("rev-parse", "--short", "HEAD")
     branch = run("branch", "--show-current")
-    status = run("status", "--short")
+    status = run("status", "--porcelain=v1", "-z")
     if not head or head.returncode != 0:
         return {"available": False}
+    if not branch or branch.returncode != 0:
+        return {"available": False, "reason": "git branch state unavailable"}
+    if not status or status.returncode != 0:
+        return {"available": False, "reason": "git working-tree state unavailable"}
     return {
         "available": True,
         "revision": head.stdout.strip(),
-        "branch": branch.stdout.strip() if branch and branch.returncode == 0 else "",
-        "dirty": bool(status and status.stdout.strip()),
-        "changed_paths": [line[3:] for line in status.stdout.splitlines() if len(line) >= 4]
-                        if status and status.returncode == 0 else [],
+        "branch": branch.stdout.strip(),
+        "dirty": bool(status.stdout.strip()),
+        "changed_paths": git_paths(status.stdout),
     }
 
 
@@ -136,6 +209,7 @@ def build_context(root, register_dir, changelog_limit):
     ledger_path = register_dir / "LEDGER.md"
     registry_path = register_dir / "SKILL-REGISTRY.md"
     entries = changelog_entries(changelog, changelog_limit)
+    reference_entries = changelog_entries(changelog, changelog_limit, include_refs=True)
     context = {
         "tool": "session-context",
         "schema": JSON_SCHEMA,
@@ -145,7 +219,7 @@ def build_context(root, register_dir, changelog_limit):
         "generated_on": date.date.today().isoformat(),
         "status": section_map(status),
         "recent_changes": entries,
-        "decision_refs": decision_refs(entries, decisions),
+        "decision_refs": decision_refs(reference_entries, decisions),
         "ledger": ledger_rows(read_text(ledger_path)) if ledger_path.is_file() else [],
         "skills": registry_rows(read_text(registry_path)) if registry_path.is_file() else [],
         "git": git_context(root),
@@ -189,6 +263,11 @@ def markdown(context):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", help="project root or its register directory")
     parser.add_argument("--register-dir", help="explicit register directory")
@@ -200,7 +279,7 @@ def main(argv=None):
     try:
         root = Path(args.root).absolute()
         register_dir = register_paths.select_register(root, args.register_dir)
-        if register_dir == root and root.name == "docs" and not any((root.parent / name).is_file()
+        if register_dir.resolve() == root.resolve() and root.name == "docs" and not any((root / name).is_file()
                                                                       for name in ("AGENTS.md", "CLAUDE.md")):
             root = root.parent
         context = build_context(root, register_dir, args.changelog_count)
